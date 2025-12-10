@@ -1,0 +1,130 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "anvil-dev"
+version = "0.1.0"
+description = "ANVIL - Autonomous Networked Verification & Iterative Learning: A self-improving agentic development system"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [
+    { name = "ANVIL Team" }
+]
+maintainers = [
+    { name = "ANVIL Team" }
+]
+keywords = [
+    "autonomous",
+    "development",
+    "ai",
+    "testing",
+    "code-generation",
+    "claude"
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Code Generators",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "click>=8.1",
+    "rich>=13.7",
+    "textual>=0.89",
+    "pyyaml>=6.0",
+    "pydantic>=2.5",
+    "gitpython>=3.1",
+    "aiofiles>=23.2",
+    "httpx>=0.26",
+    "anthropic>=0.40",
+]
+
+[project.optional-dependencies]
+browser = ["playwright>=1.40"]
+security = ["bandit>=1.7", "safety>=2.3"]
+mutation = ["mutmut>=2.4"]
+all = [
+    "playwright>=1.40",
+    "bandit>=1.7",
+    "safety>=2.3",
+    "mutmut>=2.4",
+]
+dev = [
+    "pytest>=7.4",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=4.1",
+    "ruff>=0.1",
+    "mypy>=1.8",
+    "pre-commit>=3.6",
+]
+
+[project.scripts]
+anvil = "anvil.cli.main:cli"
+
+[project.urls]
+Homepage = "https://github.com/jacobzweig/ANVIL"
+Repository = "https://github.com/jacobzweig/ANVIL"
+Issues = "https://github.com/jacobzweig/ANVIL/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["anvil"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # Pyflakes
+    "I",      # isort
+    "B",      # flake8-bugbear
+    "C4",     # flake8-comprehensions
+    "UP",     # pyupgrade
+    "ARG",    # flake8-unused-arguments
+    "SIM",    # flake8-simplify
+]
+ignore = [
+    "E501",   # line too long (handled by formatter)
+    "B008",   # do not perform function calls in argument defaults
+    "B904",   # raise without from inside except
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["anvil"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-v --cov=anvil --cov-report=term-missing"
+
+[tool.coverage.run]
+source = ["anvil"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]

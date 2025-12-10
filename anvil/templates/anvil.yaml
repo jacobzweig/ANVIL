@@ -1,0 +1,88 @@
+# anvil.yaml - ANVIL Configuration
+# Place in project root or .anvil/config/
+
+version: "1.0"
+
+# Project settings
+project:
+  name: "my-project"
+  language: "python"           # python, typescript, go, rust, etc.
+  framework: ""                # fastapi, express, gin, etc.
+  test_framework: "pytest"     # pytest, jest, go test, etc.
+
+# Execution limits
+limits:
+  max_iterations: 100          # Maximum development iterations
+  max_cost_usd: 50.00          # Maximum API cost
+  max_runtime_minutes: 480     # Maximum runtime (8 hours)
+  max_feature_attempts: 5      # Retries per feature before escalation
+  max_consecutive_failures: 3  # Failures before pausing
+
+# Quality gates
+quality:
+  mutation_threshold: 0.80     # Minimum mutation testing score
+  coverage_threshold: 0.80     # Minimum test coverage
+  security_scan_required: true # Require security scanning
+  e2e_required: true           # Require browser tests for UI
+  code_review_required: true   # Require code critic review
+  adversarial_required: true   # Enable devil's advocate
+
+# Agent configuration
+agents:
+  default_model: "claude-sonnet-4-5-20250929"
+  critic_model: "claude-opus-4-5-20251101"    # Stronger model for critics
+
+  # Agent-specific overrides (optional)
+  # devil_advocate:
+  #   model: "claude-opus-4-5-20251101"
+  #   timeout_seconds: 300
+
+# Git integration
+git:
+  auto_commit: true
+  commit_on_feature: true      # Commit after each verified feature
+  commit_on_checkpoint: true   # Commit on pause/checkpoint
+  branch_per_feature: false    # Create branch per feature
+  commit_message_template: "[ANVIL] {feature}: {summary}"
+
+# Test runners
+testing:
+  unit_test_command: "pytest tests/unit"
+  integration_test_command: "pytest tests/integration"
+  e2e_test_command: "playwright test"
+  mutation_test_command: "mutmut run"
+
+# Security scanning
+security:
+  sast_enabled: true
+  sast_command: "bandit -r src/"
+  dependency_scan: true
+  dependency_command: "safety check"
+
+# Stopping criteria (execution stops when any is true)
+stopping:
+  all_features_complete: true
+  max_iterations_reached: true
+  max_cost_reached: true
+  max_time_reached: true
+  critical_failure: true
+  human_stop_requested: true
+
+# Escalation settings
+escalation:
+  on_blocked: "prompt"         # prompt, skip, fail
+  on_security_issue: "prompt"  # Always prompt for security
+  on_cost_warning: "prompt"    # When 80% of cost limit reached
+
+# Output settings
+output:
+  verbosity: "normal"          # quiet, normal, verbose, debug
+  log_level: "INFO"
+  save_agent_transcripts: true
+  generate_reports: true
+
+# Knowledge base
+knowledge:
+  inherit_global: true         # Use ~/.anvil/knowledge
+  export_learnings: true       # Export lessons to global
+  share_patterns: true         # Share successful patterns
