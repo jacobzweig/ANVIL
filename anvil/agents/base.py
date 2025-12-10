@@ -213,11 +213,7 @@ class BaseAgent(ABC):
         prompt: str,
         system: Optional[str] = None,
     ) -> tuple[str, int]:
-        """Invoke Claude via the CLI with beautiful streaming output display using Rich Live."""
-        from rich.live import Live
-        from rich.table import Table
-        from rich.text import Text
-        from rich.panel import Panel
+        """Invoke Claude via the CLI with simple status line output."""
         from rich.console import Console
 
         system_prompt = system or self.system_prompt
@@ -246,55 +242,33 @@ class BaseAgent(ABC):
 
         loop = asyncio.get_event_loop()
 
-        def run_cli_with_streaming():
-            """Run CLI with beautiful streaming output using Rich Live."""
+        def run_cli_with_status():
+            """Run CLI with simple single-line status updates."""
+            import sys
             start_time = time.time()
             console = Console()
-
-            # Activity log - stores recent activities
-            activities: list[tuple[str, str]] = []  # (icon, text)
-            max_activities = 6
-            lock = threading.Lock()
 
             collected_text = []
             final_result = None
             tokens = 0
+            last_activity = "Starting..."
 
-            def add_activity(icon: str, text: str):
-                """Add an activity to the log."""
-                with lock:
-                    activities.append((icon, text))
-                    if len(activities) > max_activities:
-                        activities.pop(0)
-
-            def build_display() -> Panel:
-                """Build the Rich display panel."""
+            def format_status(activity: str) -> str:
+                """Format the status line."""
                 elapsed = time.time() - start_time
                 mins, secs = divmod(int(elapsed), 60)
+                # Truncate activity to fit on one line
+                max_len = 60
+                if len(activity) > max_len:
+                    activity = activity[:max_len-3] + "..."
+                return f"\r\033[K  \033[36m{self.name}\033[0m \033[2m[{mins}:{secs:02d}]\033[0m {activity}"
 
-                with lock:
-                    current_activities = activities.copy()
-
-                # Build content
-                lines = []
-                if current_activities:
-                    for icon, text in current_activities:
-                        # Truncate long text
-                        if len(text) > 70:
-                            text = text[:67] + "..."
-                        lines.append(f"{icon}  {text}")
-                else:
-                    lines.append("[dim]Waiting for Claude...[/dim]")
-
-                content = "\n".join(lines)
-
-                return Panel(
-                    content,
-                    title=f"[cyan]{self.name}[/cyan]",
-                    subtitle=f"[dim]{mins}:{secs:02d}[/dim]",
-                    border_style="dim",
-                    padding=(0, 1),
-                )
+            def update_status(activity: str):
+                """Update the status line in place."""
+                nonlocal last_activity
+                last_activity = activity
+                sys.stdout.write(format_status(activity))
+                sys.stdout.flush()
 
             process = subprocess.Popen(
                 cmd,
@@ -306,82 +280,81 @@ class BaseAgent(ABC):
                 bufsize=1,
             )
 
+            # Show initial status
+            update_status("Starting...")
+
             try:
-                with Live(build_display(), console=console, refresh_per_second=8, transient=True) as live:
-                    for line in process.stdout:
-                        line = line.strip()
-                        if not line:
-                            continue
+                for line in process.stdout:
+                    line = line.strip()
+                    if not line:
+                        continue
 
-                        try:
-                            data = json.loads(line)
-                            msg_type = data.get("type", "")
+                    try:
+                        data = json.loads(line)
+                        msg_type = data.get("type", "")
 
-                            if msg_type == "assistant":
-                                message = data.get("message", {})
-                                content = message.get("content", [])
-                                for block in content:
-                                    if block.get("type") == "text":
-                                        text_chunk = block.get("text", "")
-                                        collected_text.append(text_chunk)
-                                        # Show first meaningful line
-                                        first_line = text_chunk.strip().split('\n')[0]
-                                        if first_line and len(first_line) > 10:
-                                            add_activity("💭", first_line[:80])
+                        if msg_type == "assistant":
+                            message = data.get("message", {})
+                            content = message.get("content", [])
+                            for block in content:
+                                if block.get("type") == "text":
+                                    text_chunk = block.get("text", "")
+                                    collected_text.append(text_chunk)
 
-                                    elif block.get("type") == "tool_use":
-                                        tool_name = block.get("name", "unknown")
-                                        tool_input = block.get("input", {})
+                                elif block.get("type") == "tool_use":
+                                    tool_name = block.get("name", "unknown")
+                                    tool_input = block.get("input", {})
 
-                                        if tool_name == "Read":
-                                            path = tool_input.get('file_path', '?')
-                                            filename = path.split('/')[-1]
-                                            add_activity("📄", f"Reading {filename}")
-                                        elif tool_name == "Write":
-                                            path = tool_input.get('file_path', '?')
-                                            filename = path.split('/')[-1]
-                                            add_activity("✏️ ", f"Writing {filename}")
-                                        elif tool_name == "Edit":
-                                            path = tool_input.get('file_path', '?')
-                                            filename = path.split('/')[-1]
-                                            add_activity("📝", f"Editing {filename}")
-                                        elif tool_name == "Bash":
-                                            cmd_text = tool_input.get('command', '?')
-                                            add_activity("💻", f"$ {cmd_text[:60]}")
-                                        elif tool_name == "Glob":
-                                            pattern = tool_input.get('pattern', '?')
-                                            add_activity("🔍", f"Finding {pattern}")
-                                        elif tool_name == "Grep":
-                                            pattern = tool_input.get('pattern', '?')
-                                            add_activity("🔎", f"Searching: {pattern[:40]}")
-                                        elif tool_name == "TodoWrite":
-                                            add_activity("📋", "Updating tasks")
-                                        elif tool_name == "Task":
-                                            desc = tool_input.get('description', 'sub-task')
-                                            add_activity("🤖", f"Agent: {desc}")
-                                        else:
-                                            add_activity("🔧", f"{tool_name}")
+                                    if tool_name == "Read":
+                                        path = tool_input.get('file_path', '?')
+                                        filename = path.split('/')[-1]
+                                        update_status(f"📄 Reading {filename}")
+                                    elif tool_name == "Write":
+                                        path = tool_input.get('file_path', '?')
+                                        filename = path.split('/')[-1]
+                                        update_status(f"✏️  Writing {filename}")
+                                    elif tool_name == "Edit":
+                                        path = tool_input.get('file_path', '?')
+                                        filename = path.split('/')[-1]
+                                        update_status(f"📝 Editing {filename}")
+                                    elif tool_name == "Bash":
+                                        cmd_text = tool_input.get('command', '?')
+                                        update_status(f"💻 $ {cmd_text[:50]}")
+                                    elif tool_name == "Glob":
+                                        pattern = tool_input.get('pattern', '?')
+                                        update_status(f"🔍 Finding {pattern}")
+                                    elif tool_name == "Grep":
+                                        pattern = tool_input.get('pattern', '?')
+                                        update_status(f"🔎 Searching: {pattern[:30]}")
+                                    elif tool_name == "TodoWrite":
+                                        update_status("📋 Updating tasks")
+                                    elif tool_name == "Task":
+                                        desc = tool_input.get('description', 'sub-task')
+                                        update_status(f"🤖 Agent: {desc}")
+                                    else:
+                                        update_status(f"🔧 {tool_name}")
 
-                            elif msg_type == "result":
-                                final_result = data.get("result", "")
-                                cost = data.get("total_cost_usd", data.get("cost_usd", 0))
-                                if cost:
-                                    add_activity("✅", f"Done (${cost:.4f})")
-                                else:
-                                    add_activity("✅", "Done")
+                        elif msg_type == "result":
+                            final_result = data.get("result", "")
+                            cost = data.get("total_cost_usd", data.get("cost_usd", 0))
+                            if cost:
+                                update_status(f"✅ Done (${cost:.4f})")
+                            else:
+                                update_status("✅ Done")
 
-                        except json.JSONDecodeError:
-                            collected_text.append(line)
+                    except json.JSONDecodeError:
+                        collected_text.append(line)
 
-                        # Update the live display
-                        live.update(build_display())
-
-                    process.wait(timeout=self.timeout)
+                process.wait(timeout=self.timeout)
 
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
                 raise subprocess.TimeoutExpired(cmd, self.timeout)
+            finally:
+                # Clear the status line
+                sys.stdout.write("\r\033[K")
+                sys.stdout.flush()
 
             # Get stderr
             try:
@@ -398,7 +371,7 @@ class BaseAgent(ABC):
             result.tokens = tokens
             return result
 
-        result = await loop.run_in_executor(None, run_cli_with_streaming)
+        result = await loop.run_in_executor(None, run_cli_with_status)
 
         if result.returncode != 0:
             if "authentication" in result.stderr.lower() or "api_key" in result.stderr.lower():
